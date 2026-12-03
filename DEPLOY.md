@@ -111,3 +111,5 @@ Keep real keys only in `.env` (ignored by git) and in the Render/Vercel dashboar
 
 ## Free-tier facts to verify on the provider pages (they change)
 Render free web services sleep when idle; a free Postgres database expires about 30 days after creation (then a grace period, then deletion), so **upgrade the database before real students use it**.
+
+hi
