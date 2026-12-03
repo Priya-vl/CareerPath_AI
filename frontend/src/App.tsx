@@ -1,13 +1,23 @@
-import { useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link as RLink, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { AppBar, Box, Button, Drawer, IconButton, List, ListItemButton, Toolbar, Typography } from "@mui/material";
-import { auth } from "./api";
+import { apiStatus, auth } from "./api";
 import { gradBtn } from "./theme";
 import { useMode } from "./mode";
-import { Icon } from "./ui";
+import { Icon, Spinner } from "./ui";
 import Landing from "./Landing";
 import { AssessmentPreview, AssistantPreview, CareersPreview, RoadmapPreview } from "./Preview";
-import { ForgotPassword, ResetPassword, Login, Dashboard, Assessment, AssessmentResults, Careers, Roadmap, Assistant, Profile, MindMap, Staff } from "./pages";
+import { ForgotPassword, ResetPassword, Login, Dashboard, Assessment, AssessmentResults, Careers, Roadmap, Assistant, Profile, Staff } from "./pages";
+
+const MindMap = lazy(() => import("./MindMap"));
+
+/** Shown when a request takes over 4 seconds: free hosting puts idle servers to sleep, and waking one takes up to a minute. */
+function ServerWakeNotice() {
+  const [n, setN] = useState(apiStatus.slow);
+  useEffect(() => { const f = () => setN(apiStatus.slow); apiStatus.listeners.add(f); return () => { apiStatus.listeners.delete(f); }; }, []);
+  if (!n) return null;
+  return <Box role="status" className="glass" sx={{ m: 2, p: 1.5, textAlign: "center", fontSize: 14 }}>Waking up the server… this can take up to a minute on the free plan. Thanks for waiting.</Box>;
+}
 
 const STUDENT: [string, string][] = [["/", "Home"], ["/assessment", "Assessment"], ["/careers", "Careers & Pathways"], ["/roadmap", "Roadmap"], ["/assistant", "Assistant"], ["/mindmap", "Mind map"], ["/profile", "Profile"]];
 const GUEST: [string, string][] = [["/", "Home"], ["/assessment", "Assessment"], ["/careers", "Careers & Pathways"], ["/roadmap", "Roadmap"], ["/assistant", "Assistant"]];
@@ -44,6 +54,7 @@ export default function App() {
           {items.map(([t, l]) => <ListItemButton key={t} sx={{ p: 0 }}>{link(t, l)}</ListItemButton>)}
           {loggedIn ? <Button onClick={out} color="inherit">Sign out</Button> : <Button component={RLink} to="/register" onClick={() => setOpen(false)} color="inherit">Create account</Button>}
         </List></Drawer>
+      <ServerWakeNotice />
       <Box key={loc.pathname} className="page" component="main">
         <Routes>
           <Route path="/" element={homeEl} />
@@ -53,7 +64,7 @@ export default function App() {
           <Route path="/profile" element={guard(<Profile />)} /><Route path="/onboarding" element={guard(<Profile />)} />
           <Route path="/assessment" element={loggedIn ? <Assessment /> : <AssessmentPreview />} /><Route path="/assessment/results" element={guard(<AssessmentResults />)} />
           <Route path="/careers" element={loggedIn ? <Careers /> : <CareersPreview />} /><Route path="/careers/:id" element={guard(<Careers />)} />
-          <Route path="/mindmap" element={guard(<MindMap />)} />
+          <Route path="/mindmap" element={guard(<Suspense fallback={<Spinner label="Loading mind map…" />}><MindMap /></Suspense>)} />
           <Route path="/roadmap" element={loggedIn ? <Roadmap /> : <RoadmapPreview />} /><Route path="/progress" element={loggedIn ? <Roadmap /> : <RoadmapPreview />} />
           <Route path="/assistant" element={loggedIn ? <Assistant /> : <AssistantPreview />} />
           <Route path="/pathways" element={<Navigate to={"/careers" + loc.search} replace />} />

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { api, auth } from "../api";
+import { api, apiStatus, auth } from "../api";
 
 describe("api helper", () => {
   it("sends the bearer token", async () => {
@@ -18,5 +18,15 @@ describe("api helper", () => {
   it("signing out keeps the theme choice", () => {
     localStorage.setItem("mode", "light"); localStorage.setItem("access", "a"); auth.clear();
     expect(localStorage.getItem("mode")).toBe("light"); expect(localStorage.getItem("access")).toBeNull();
+  });
+  it("flags a request that takes over 4 seconds (server waking up) and clears it when done", async () => {
+    vi.useFakeTimers();
+    try {
+      let release: () => void = () => {};
+      vi.stubGlobal("fetch", vi.fn(() => new Promise((resolve) => { release = () => resolve({ ok: true, status: 200, json: async () => ({}) }); })));
+      const pending = api("/slow"); await vi.advanceTimersByTimeAsync(3900); expect(apiStatus.slow).toBe(0);
+      await vi.advanceTimersByTimeAsync(300); expect(apiStatus.slow).toBe(1);
+      release(); await pending; expect(apiStatus.slow).toBe(0);
+    } finally { vi.useRealTimers(); }
   });
 });

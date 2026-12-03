@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link as RLink, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -7,27 +7,19 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Checkbox, Chip, Container, FormControlLabel, Grid, LinearProgress, MenuItem,
          Stack, Tab, Tabs, TextField, ToggleButton, ToggleButtonGroup, Typography, useTheme } from "@mui/material";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import ReactFlow, { Background, Controls, Edge, Node } from "reactflow";
-import "reactflow/dist/style.css";
 import { api, auth, home } from "./api";
 import { gradBtn } from "./theme";
-import { Icon, PasswordField, Reveal, Spinner, Tilt } from "./ui";
+import PasswordField from "./PasswordField";
+import { Icon, Reveal, Spinner, Tilt } from "./ui";
 
-const Wrap = ({ children, w = "lg" }: any) => <Container maxWidth={w} sx={{ py: 4 }}>{children}</Container>;
+export const Wrap = ({ children, w = "lg" }: any) => <Container maxWidth={w} sx={{ py: 4 }}>{children}</Container>;
 const Err = ({ e }: any) => (e ? <Alert severity="error" sx={{ my: 1 }}>{e.message}</Alert> : null);
-const Title = ({ a, b, sub }: any) => (<Box sx={{ mb: 3 }}><Typography variant="h3" sx={{ fontSize: { xs: 30, md: 40 } }}>{a} <span className="gtext">{b}</span></Typography>
+export const Title = ({ a, b, sub }: any) => (<Box sx={{ mb: 3 }}><Typography variant="h3" sx={{ fontSize: { xs: 30, md: 40 } }}>{a} <span className="gtext">{b}</span></Typography>
   {sub && <Typography color="text.secondary" sx={{ mt: 1, maxWidth: 720 }}>{sub}</Typography>}</Box>);
 
-function Chart({ title, obj }: { title: string; obj?: Record<string, number> }) {
-  const t = useTheme(); const rows = Object.entries(obj || {}).map(([name, value]) => ({ name, value })); const tick = { fill: t.palette.text.secondary, fontSize: 11 };
-  return (<Box className="glass" sx={{ p: 2.5, height: "100%", boxSizing: "border-box" }}><Typography variant="h6" sx={{ mb: 1 }}>{title}</Typography>
-    {rows.length ? <ResponsiveContainer width="100%" height={240}><BarChart data={rows}>
-      <defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#A78BFA" /><stop offset="1" stopColor="#7C3AED" /></linearGradient></defs>
-      <CartesianGrid stroke={t.palette.divider} vertical={false} /><XAxis dataKey="name" tick={tick} interval={0} angle={-25} textAnchor="end" height={60} />
-      <YAxis domain={[0, 100]} tick={tick} /><Tooltip contentStyle={{ background: t.palette.background.paper, color: t.palette.text.primary, border: `1px solid ${t.palette.divider}`, borderRadius: 10 }} cursor={{ fill: t.palette.divider }} />
-      <Bar dataKey="value" fill="url(#bg)" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer>
-      : <Typography color="text.secondary">No data yet.</Typography>}</Box>);
+const ChartImpl = lazy(() => import("./Chart"));
+function Chart(props: { title: string; obj?: Record<string, number> }) {
+  return <Suspense fallback={<Box className="glass" sx={{ p: 2.5, height: 300 }}><Typography variant="h6">{props.title}</Typography></Box>}><ChartImpl {...props} /></Suspense>;
 }
 
 /* ---------- Login / Register ---------- */
@@ -114,7 +106,7 @@ export function Dashboard() {
 }
 
 /* ---------- Assessment: 5 pages ---------- */
-const TOTAL_PAGES = 5;
+const PER_PAGE = 5;   // questions per page (the standard assessment has 25 = 5 pages)
 export function Assessment() {
   const qc = useQueryClient(); const nav = useNavigate();
   const [qs, setQs] = useState<any[]>([]); const [ans, setAns] = useState<Record<number, number>>({}); const [step, setStep] = useState(-1);
@@ -127,19 +119,19 @@ export function Assessment() {
   if (step < 0) return (<Wrap w="md"><Reveal dir="zoom"><Box className="glass" sx={{ p: { xs: 3, md: 5 } }}>
     <Title a="Career" b="assessment" sub="Interest and aptitude questions in 5 short pages. Answer honestly; there is no pass or fail." />
     <Stack spacing={1} sx={{ mb: 3, color: "text.secondary" }}>
-      <span>• 5 pages, about 7 questions each (35 questions, around 10 minutes)</span><span>• Pages 1 to 4 start with how much you enjoy different activities; the last ones are short aptitude puzzles</span>
+      <span>• 5 pages of 5 questions each (25 questions, about 7 minutes)</span><span>• Most pages ask how much you enjoy different activities; the last page has short aptitude puzzles</span>
       <span>• Answer every question on a page to move on; you can go back and change answers</span><span>• Results reflect only your answers. This is not a diagnosis or a validated test.</span></Stack>
     <Err e={start.error} />
     <Button size="large" sx={{ ...gradBtn, px: 4 }} onClick={() => start.mutate()} disabled={start.isPending} endIcon={<Icon name="arrow" size={18} />}>{start.isPending ? "Loading…" : "Start assessment"}</Button>
   </Box></Reveal></Wrap>);
 
-  const per = Math.ceil(qs.length / TOTAL_PAGES); const page = qs.slice(step * per, (step + 1) * per);
-  const answered = page.filter((q) => ans[q.id] !== undefined).length; const done = answered === page.length; const last = step === TOTAL_PAGES - 1;
+  const per = PER_PAGE; const totalPages = Math.max(1, Math.ceil(qs.length / per)); const page = qs.slice(step * per, (step + 1) * per);
+  const answered = page.filter((q) => ans[q.id] !== undefined).length; const done = answered === page.length; const last = step === totalPages - 1;
   return (<Wrap w="md">
     <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1 }}>
-      <Typography variant="h5" aria-live="polite">Page <span className="gtext">{step + 1}/{TOTAL_PAGES}</span></Typography>
+      <Typography variant="h5" aria-live="polite">Page <span className="gtext">{step + 1}/{totalPages}</span></Typography>
       <Typography color="text.secondary">{answered}/{page.length} answered on this page</Typography></Stack>
-    <LinearProgress variant="determinate" value={((step + (done ? 1 : answered / page.length)) / TOTAL_PAGES) * 100} sx={{ height: 8, borderRadius: 4, mb: 3, "& .MuiLinearProgress-bar": { background: "linear-gradient(90deg,#7C3AED,#0EA5E9)" } }} />
+    <LinearProgress variant="determinate" value={((step + (done ? 1 : answered / page.length)) / totalPages) * 100} sx={{ height: 8, borderRadius: 4, mb: 3, "& .MuiLinearProgress-bar": { background: "linear-gradient(90deg,#7C3AED,#0EA5E9)" } }} />
     <Box key={step} className="page">
       {page.map((q, i) => {
         const gi = step * per + i + 1; const newSec = i === 0 || page[i - 1].category !== q.category; const likert = q.category === "interest";
@@ -242,30 +234,6 @@ export function Careers() {
         <Typography variant="h6">{c.name}</Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: .5, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{c.description}</Typography></Box></Tilt></Reveal></Grid>))}</Grid>
     {!list.isLoading && !rows.length && <Typography color="text.secondary">No careers match your filters.</Typography>}
-  </Wrap>);
-}
-
-/* ---------- Mind map (stream -> degree -> career) ---------- */
-export function MindMap() {
-  const { data } = useQuery({ queryKey: ["pathways"], queryFn: () => api("/pathways") }); const [sid, setSid] = useState("pcm"); const [sel, setSel] = useState<any>(null);
-  if (!data) return <Spinner />;
-  const s = data.find((x: any) => x.id === sid) || data[0]; const careers: any[] = []; s.degrees.forEach((d: any) => d.careers.forEach((c: any) => { if (!careers.some((x) => x.id === c.id)) careers.push(c); }));
-  const st = (bg: string): any => ({ background: bg, color: "#fff", border: "1px solid rgba(255,255,255,.25)", borderRadius: 12, width: 190, fontSize: 13, padding: 8 });
-  const mid = Math.max(s.degrees.length * 100, careers.length * 62) / 2;
-  const nodes: Node[] = [{ id: "me", position: { x: 0, y: mid }, data: { label: "Student" }, style: { ...st("#7C3AED"), width: 110 } },
-    { id: "st", position: { x: 170, y: mid }, data: { label: s.name }, style: st(s.color + "CC") },
-    ...s.degrees.map((d: any, i: number) => ({ id: `d${i}`, position: { x: 420, y: i * 100 + 10 }, data: { label: `${d.name} (${d.duration})` }, style: st("#312070") })),
-    ...careers.map((c, j) => ({ id: `c${c.id}`, position: { x: 700, y: j * 62 }, data: { label: c.name, c }, style: st("#1F3A5F") }))];
-  const edges: Edge[] = [{ id: "e0", source: "me", target: "st", animated: true }, ...s.degrees.map((_: any, i: number) => ({ id: `es${i}`, source: "st", target: `d${i}`, animated: true })),
-    ...s.degrees.flatMap((d: any, i: number) => d.careers.map((c: any) => ({ id: `ed${i}-${c.id}`, source: `d${i}`, target: `c${c.id}` })))].map((e: any) => ({ ...e, style: { stroke: s.color, strokeWidth: 1.5 } }));
-  return (<Wrap>
-    <Title a="Career" b="mind map" sub="Student → stream → degree → career. Click a career to see more." />
-    <Stack direction="row" gap={1} flexWrap="wrap" sx={{ mb: 2 }}>{data.map((x: any) => <Chip key={x.id} label={x.name} clickable onClick={() => { setSid(x.id); setSel(null); }}
-      sx={{ border: `2px solid ${x.color}`, bgcolor: x.id === sid ? x.color : "transparent", color: x.id === sid ? "#0B0720" : "text.primary" }} />)}</Stack>
-    <Box className="glass" sx={{ height: 600, overflow: "hidden" }}><ReactFlow key={sid} nodes={nodes} edges={edges} fitView nodesDraggable={false} onNodeClick={(_, n: any) => setSel(n.data.c || null)}>
-      <Background color="#6D4BD8" gap={26} /><Controls showInteractive={false} /></ReactFlow></Box>
-    {sel && <Box className="glass page" sx={{ p: 3, mt: 2 }}><Typography variant="h6">{sel.name}</Typography>
-      <Button component={RLink} to={`/careers/${sel.id}`} sx={{ ...gradBtn, mt: 1.5 }}>Open career details</Button></Box>}
   </Wrap>);
 }
 

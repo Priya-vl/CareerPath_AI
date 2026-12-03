@@ -12,7 +12,7 @@ const FEATURES = [
   { icon: "bot", title: "AI Career Assistant", text: "Ask about streams, degrees, exams and skills. It shows its sources.", to: "/assistant", c: "#A78BFA" },
 ];
 const STEPS = [
-  ["Create your profile", "Add your grade, board, marks, interests and skills."], ["Take the assessment", "5 pages, about 7 questions each, in order."],
+  ["Create your profile", "Add your grade, board, marks, interests and skills."], ["Take the assessment", "5 pages of 5 questions, in order."],
   ["See your matches", "Match scores, reasons and skill gaps for each career."], ["Follow your roadmap", "Weekly topics, practice and projects with progress tracking."],
 ];
 const LIGHTC = ["#6D28D9", "#0E7490", "#BE185D", "#5B21B6"];

@@ -5,13 +5,15 @@ Career guidance for students (grades 8–12 and early college): subjects → car
 > CareerPath AI provides guidance, not guaranteed career outcomes. Recommendations are based on the profile and assessment
 > information provided. Students and parents should consult teachers, counsellors and official education sources before major decisions.
 
+See **PROJECT_DETAILS.md** for the complete project description and **DEPLOY.md** for deployment.
+
 ## What is implemented (and what isn't)
 
 | Area | Status |
 |---|---|
 | Auth (JWT, hashed passwords, register/login/refresh), roles, throttling, audit log | Implemented |
 | Student profile (grade, board, state, marks, interests, strengths…) with validation | Implemented |
-| Assessment: interest (9 areas × 2 questions) and aptitude (4 questions, 1 per area) with scoring | Implemented, 77-question bank (45 interest, 32 aptitude); quick/standard/full sampling via `POST /api/assessment/start {"size": ...}`. Self-written, **not a standardised or validated instrument** |
+| Assessment: interest (9 areas × 2 questions) and aptitude (4 questions, 1 per area) with scoring | Implemented, 77-question bank (45 interest, 32 aptitude; a test takes 25 of them); quick/standard/full sampling via `POST /api/assessment/start {"size": ...}`. Self-written, **not a standardised or validated instrument** |
 | Academic scores | Taken from marks entered in the profile (no separate academic quiz) |
 | Recommendation engine: weighted scoring, reasons, strengths, skill gaps, subjects, degrees | Implemented (heuristic, **not validated**) |
 | ML classifier | Optional re-ranker (logistic regression) trained **only on real student feedback** ("Useful" / "Not for me" buttons) via `python manage.py train_model`. It is saved only if it needs >= 50 useful ratings over >= 3 careers, beats a majority baseline by 10 points in cross-validation, and passes a permutation test (p <= 0.01). Until then recommendations stay rule-based. With tiny samples a model can still pass by chance (about 1 in 30 trials on pure noise in my test), so treat it as experimental |
@@ -22,7 +24,7 @@ Career guidance for students (grades 8–12 and early college): subjects → car
 | Career planning agent | `POST /api/agent/plan` with 6 read-only tools (career_search, course_search, skill_gap_analyzer, roadmap_generator, recommendation_engine, assessment_analyzer). With an LLM key it runs a tool-calling loop (untested live; tested with a scripted model); otherwise, or if the model misbehaves, a rule-based plan runs the same tools. Nothing is saved until the student saves the roadmap |
 | Mind map (React Flow) | Student → stream → degree → career, from the pathway data (click a career for details). Skills/jobs levels not drawn |
 | Web UI | Light and dark themes (toggle in the top bar, remembered per browser). Glassmorphism design: public landing page (overview, animated hero, feature cards), then login/register to use the app. After login, Home is the overview and dashboard in one page, and Careers & Pathways is one page (stream, degrees, careers). Animations respect `prefers-reduced-motion` |
-| Assessment flow | 35 questions in exactly 5 pages (7 each), answered in order 1/5 to 5/5; results page with charts and matches |
+| Assessment flow | 25 questions in exactly 5 pages (5 each), answered in order 1/5 to 5/5; results page with charts and matches |
 | Roadmap page | Create (career + 12/24/52 weeks), tick weeks off, see next-up item and progress |
 | Dashboards (student, parent, teacher/counsellor) | Implemented; parent/teacher see only students linked by an admin; parents don't see marks |
 | Celery | Used for embedding, model training and emails. Runs **inline** unless `CELERY_BROKER_URL` (Redis) is set; docker compose includes redis and a worker. Not used on Render's free tier |
@@ -62,7 +64,7 @@ Teachers/counsellors are created in the admin; link them (and parents) to studen
 
 ## Tests
 ```bash
-cd backend && pip install -r requirements.txt && python manage.py test tests   # 52 tests: auth, profile, scoring, recommendations, roadmaps, RAG, assistant, LLM grounding, RBAC
+cd backend && pip install -r requirements.txt && python manage.py test tests   # 55 tests: auth, profile, scoring, recommendations, roadmaps, RAG, assistant, LLM grounding, RBAC
 ```
 The backend tests pass. The frontend type-checks and builds for production (`npm run build`). It has **not been tested in a browser by me**, so expect small visual/behaviour fixes.
 

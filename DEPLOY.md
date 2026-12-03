@@ -1,155 +1,113 @@
-# Deploying CareerPath AI: API on Render, website on Vercel
+# Deploying CareerPath AI: API on Render, website on Vercel (step by step)
 
-- **Render** runs the Django API and the Postgres database (`render.yaml`).
-- **Vercel** hosts the React website (`frontend/`). Django does not fit Vercel, so the API stays on Render.
+- **Render** runs the Django API and the Postgres database (`render.yaml`, Singapore region: closest to India).
+- **Vercel** hosts the React website (free, fast worldwide, never sleeps). Django does not fit Vercel, so the API stays on Render.
 
-Order matters: **Render first, then Vercel, then tell Render the Vercel address.**
+Do the steps **in order**. Nothing needs a URL until step 5.
 
 ---
+## Step 0: What you need
+A GitHub account (your repo `Priya-vl/CareerPath_AI`), a Render account and a Vercel account (sign in to both with GitHub), Git and Node/Python installed (you already have them).
 
-## 0. One-time clean-up before the first push (do this once)
+## Step 1: Clean the repository (do this once, before deploying)
+Why: your repo on GitHub currently contains the whole `backend/.venv` folder (9,000+ files) and two zip files. They make cloning slow and must not be there. Also, your local `.env.example` contained a real API key in a commit that was **not pushed**; the steps below remove it before anything is pushed.
 
-Two problems were found in the repo. Fix both **before** you push.
+1. **Rotate the key (30 seconds, recommended).** The zip you shared contained your `.env`. Go to console.groq.com → API Keys → delete the old key → create a new one. Put the new key only in your local `.env` (never in `.env.example`) and later in Render.
+2. **Apply the newest code and the fixed `.gitignore` / `.env.example`** (put your zip's exact file name in the quotes):
+   ```powershell
+   cd C:\Users\LOKESH\Downloads\careerpath
+   .\update.ps1 "C:\Users\LOKESH\Downloads\careerpath-ai (1).zip"
+   ```
+3. **Start the git history fresh** (6 old commits are lost, which also removes the unpushed key commit):
+   ```powershell
+   Remove-Item -Recurse -Force .git
+   git init -b main
+   git add .
+   git status
+   ```
+   Check the `git status` list: it must **not** show `.venv`, `node_modules`, `.env` or any `.zip`, and should be about 130 files. Then confirm nothing bad is staged:
+   ```powershell
+   git ls-files | Select-String -Pattern "\.venv|\.env$|\.zip$|db.sqlite3"
+   ```
+   It should print nothing. If it prints something, stop and tell me.
+4. **Commit and push** (this replaces the history on GitHub):
+   ```powershell
+   git commit -m "CareerPath AI"
+   git remote add origin https://github.com/Priya-vl/CareerPath_AI.git
+   git push -u --force origin main
+   ```
+5. Open the repo on GitHub and check you see `backend`, `frontend`, `render.yaml`, `DEPLOY.md` and **no** `.venv` folder.
 
-**a) A real Groq API key was in `.env.example`** (a file that is committed). It is only in your *local, not yet pushed*
-commit `env`, so you can still keep it off GitHub. `.env.example` is now clean in this update.
+## Step 2: Create the API and database on Render
+**If you already deployed before** (the old deployment is in Oregon, which is slow for India): in the Render dashboard delete the old `careerpath-api` web service and the old `careerpath-db` database first (the free plan allows one free database). Accounts created during testing are lost; that is expected. Regions cannot be changed on an existing service, so it must be recreated.
 
-**b) `backend/.venv` (about 9,300 files) is tracked by git.** It is a Windows virtual environment, useless on Render and it
-bloats the repo. `.gitignore` now ignores it; you also have to untrack it.
-
-Run in PowerShell, from the project folder (after applying the update zip, see step 1):
-
-```powershell
-# a) undo the unpushed "env" commit. Your file changes are kept, only the commit is removed.
-git reset --soft HEAD~1
-
-# b) stop tracking the virtual environment (the folder stays on your disk)
-git rm -r --cached backend/.venv -q
-
-# stage everything (the clean .env.example, .gitignore, code changes, DEPLOY.md)
-git add -A
-git commit -m "Show/hide password, deploy fixes, clean env example, untrack .venv"
-
-# SAFETY CHECK: this must print nothing. If it prints a line with gsk_, do NOT push.
-git log origin/main..HEAD -p | Select-String "gsk_"
-```
-
-Then, as a precaution, create a **new** key at console.groq.com and delete the old one (the old key sat in a file meant to
-be public, and it is also visible in your local `.env` and the zip you shared).
-
-## 1. Apply the update zip
-
-```powershell
-.\update.ps1 "C:\path\to\careerpath-updated.zip"
-```
-
-It keeps your `.venv`, `node_modules`, `db.sqlite3` and `.env`. Then install the frontend test tools (they were missing from
-your `node_modules`) and check locally:
-
-```powershell
-cd frontend
-npm install
-npm test            # vitest, includes the new show/hide password tests
-npm run build       # same command Vercel runs
-cd ..
-```
-
-## 2. Push
-
-```powershell
-git push
-```
-
-## 3. Create the API on Render
-
-1. render.com, sign in with GitHub. **New +  ->  Blueprint**, pick `Priya-vl/CareerPath_AI`, branch `main`.
-2. Render reads `render.yaml` and asks for four values:
-   - `DJANGO_SUPERUSER_USERNAME`, `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD` (your `/admin` login)
-   - `LLM_API_KEY` (paste the **new** Groq key, or leave empty for retrieval-only answers)
-3. Click **Apply**. Wait until `careerpath-api` shows **Live** (the first build takes several minutes).
-4. Copy the address at the top of the service page, like `https://careerpath-api-xxxx.onrender.com`.
-5. Open `https://careerpath-api-xxxx.onrender.com/api/pathways` in a browser. You must see JSON. If you do, the API,
-   database, migrations and seed data all worked.
-
-## 4. Create the website on Vercel
-
-1. vercel.com, sign in with GitHub. **Add New -> Project**, import `CareerPath_AI`.
-2. **Root Directory:** click **Edit**, choose `frontend`. Framework Preset should say **Vite**. Leave Build Command
-   (`npm run build`) and Output Directory (`dist`) as detected.
-3. **Environment Variables:** add
-
-   | Name | Value |
+1. Render dashboard → **New → Blueprint**.
+2. Connect the repo `Priya-vl/CareerPath_AI`, branch `main`. Render reads `render.yaml`.
+3. It asks for these values:
+   | Name | What to type |
    |---|---|
-   | `VITE_API_URL` | `https://careerpath-api-xxxx.onrender.com/api` |
+   | `DJANGO_SUPERUSER_USERNAME` | the admin username you want, e.g. `priya_admin` |
+   | `DJANGO_SUPERUSER_EMAIL` | your email |
+   | `DJANGO_SUPERUSER_PASSWORD` | a strong password (needed to open `/admin`) |
+   | `LLM_API_KEY` | your **new** Groq key, or leave empty |
+4. Click **Apply**. Wait until `careerpath-api` shows **Live** (the first build takes several minutes).
+5. Open the `careerpath-api` page and copy its address at the top, like `https://careerpath-api-xxxx.onrender.com`. Call it **API_URL**.
+6. Test it in the browser: `API_URL/api/pathways`. You should see JSON with 5 streams. If you do, the API works.
 
-   It **must end with `/api`** and have no trailing slash after it. Without it the site calls `localhost:8000` and login fails.
-4. Click **Deploy**. Copy the website address, like `https://careerpath-ai.vercel.app`.
+## Step 3: Create the website on Vercel
+1. vercel.com → **Add New → Project** → import `Priya-vl/CareerPath_AI`.
+2. **Root Directory:** click **Edit**, choose `frontend`. Framework should show **Vite**. Leave build settings as detected.
+3. **Environment Variables:** add one:
+   - Name `VITE_API_URL`
+   - Value `API_URL/api` (for example `https://careerpath-api-xxxx.onrender.com/api`). It must start with `https://` and end with `/api`, no trailing slash.
+4. Click **Deploy**. Copy the website address Vercel gives you, like `https://careerpath-ai.vercel.app`. Call it **SITE_URL**.
 
-`frontend/vercel.json` already makes page refreshes on `/login`, `/careers` etc. work.
+## Step 4: Tell the API where the website is (the only "placeholder" to replace)
+Render → `careerpath-api` → **Environment** → find `FRONTEND_URL` (currently `https://placeholder.example.com`) → change it to **SITE_URL** exactly (no trailing `/`) → **Save changes**. The API restarts (about a minute). This allows the website to call the API and makes password-reset links point to your site.
 
-## 5. Tell the API where the website is (the only "placeholder" step)
+## Step 5: Check everything
+1. Open SITE_URL. The landing page appears (the first call may take up to a minute while the free API wakes).
+2. **Create account** (with a real email) → you land on Profile. Fill marks and save.
+3. **Assessment** → Start: 5 pages of 5 questions → finish → results with charts and matches.
+4. **Careers & Pathways**, **Roadmap** (create one, tick a week), **Assistant** (try "What should I do after class 10?").
+5. Sign out; open `/assessment` while signed out: you should see the preview, and only be sent to login when pressing Start.
+6. `API_URL/admin` → sign in with your superuser.
 
-Render -> `careerpath-api` -> **Environment** -> edit `FRONTEND_URL` and set it to your Vercel address, **no trailing `/`**:
-
-```
-https://careerpath-ai.vercel.app
-```
-
-Save. The API restarts (about a minute). This does two things: it allows the website to call the API (CORS) and it makes
-password-reset links point at the right site.
-
-Extra website addresses (custom domain, preview deployments) can be added with a comma-separated `CORS_ORIGINS` variable.
-
-## 6. Check everything
-
-1. Open the Vercel address. First request may take ~1 minute (free API wakes up).
-2. Register, sign in, click the **eye icon** in the password box to show/hide.
-3. Take the assessment, open Careers, Roadmap, Assistant.
-4. `https://careerpath-api-xxxx.onrender.com/admin` with the superuser you chose.
-
-## 7. Password-reset emails (optional, but read this)
-
-Render **free** web services cannot send on SMTP ports 25, 465 and 587, so Gmail-style SMTP on 587 will not work there.
-Brevo also accepts port **2525**, which is not blocked. Without these settings, reset links are only printed in the Render logs.
-
-In Render -> `careerpath-api` -> Environment, add:
-
-| Name | Value |
+## Step 6: Make it faster
+What makes a free deployment feel slow, and what to do:
+| Cause | What you can do |
 |---|---|
-| `EMAIL_HOST` | `smtp-relay.brevo.com` |
-| `EMAIL_PORT` | `2525` |
-| `EMAIL_HOST_USER` | your Brevo SMTP login |
-| `EMAIL_HOST_PASSWORD` | your Brevo SMTP key (not the API key) |
-| `DEFAULT_FROM_EMAIL` | `CareerPath AI <your-verified-sender@example.com>` (sender must be verified in Brevo) |
+| The free API **sleeps after about 15 minutes idle**; the first visit then waits up to a minute | Keep it awake with a free monitor: uptimerobot.com → Add monitor → HTTP(s) → URL `API_URL/api/pathways` → every 5 minutes. (Always-on uses a lot of Render's monthly free instance hours; check the current limit.) Or upgrade the API to a paid instance. The site shows "Waking up the server…" while it waits. |
+| Distance: a server in the US adds about 0.25 s to every request from India | `render.yaml` now uses **Singapore**; Step 2 recreates the services there. |
+| Big first download | Fixed in code: first load is about 190 KB compressed (was about 340 KB); charts and the mind map load only when opened. |
+| Heavy visual effects on phones | Fixed in code: no constantly animating background; blur is off on small screens. |
+| Free API is small (512 MB, shared CPU) | Paid instance if you have many students at once. |
 
-Do not set `EMAIL_PORT` without `EMAIL_HOST`, and never leave `EMAIL_PORT` blank when `EMAIL_HOST` is set.
-`EMAIL_TIMEOUT` is now 10 seconds, so a bad email setup fails fast instead of freezing the request.
-
-## Optional settings
-
+## Optional features (Render → `careerpath-api` → Environment → add, then Save)
 | Variable | Effect |
 |---|---|
 | `LLM_API_KEY` (+ `LLM_PROVIDER`, `LLM_MODEL`) | AI-written assistant answers and the LLM planner |
-| `EMBED_API_KEY` (+ `EMBED_PROVIDER`) | neural embeddings for retrieval (default provider: Gemini) |
-| `CELERY_BROKER_URL` (Redis) | background workers. Without it, tasks run inline, which is fine at this size |
-
-## Free-tier limits (as documented by Render, re-check before relying on them)
-
-- The free API spins down after 15 minutes without traffic; waking takes about a minute. Each wake re-runs migrate + seed
-  (safe, it is idempotent, but it adds to the wait).
-- **A free Postgres database expires 30 days after creation**, with a 14-day grace period to upgrade, then it is deleted
-  with all student accounts. Upgrade the database before real use.
-- 512 MB RAM on the free API. If it keeps restarting ("out of memory"), move it to a paid instance.
+| `EMBED_API_KEY` | semantic (embeddings) search; default provider Gemini |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `DEFAULT_FROM_EMAIL` | real password-reset emails. **Without these, reset emails are only printed in the Render logs.** |
+| `CELERY_BROKER_URL` | background workers with Redis (not needed at this size) |
 
 ## Troubleshooting
-
-| Symptom | Cause and fix |
+| Problem | Fix |
 |---|---|
-| Browser console: CORS error, or login says "Failed to fetch" | `FRONTEND_URL` on Render is still the placeholder or has a typo/trailing `/`. Fix it (step 5). |
-| Login calls `localhost:8000` | `VITE_API_URL` missing on Vercel. Add it, then **Redeploy** (it is baked in at build time). |
-| API shows `DisallowedHost` / 400 | `ALLOWED_HOSTS` must include your host. Default `.onrender.com,localhost` covers Render addresses. |
-| Render deploy fails on startup | Open the service **Logs**. Most often a missing `DJANGO_SECRET_KEY` (generated automatically by the blueprint) or the database not ready. |
-| Reset email never arrives | Step 7. Check Render logs for the printed link. |
-| Everything worked, then vanished after ~30 days | Free Render Postgres expired. Upgrade it. |
+| Website shows network error / CORS error | `FRONTEND_URL` in Render must equal SITE_URL exactly (https, no trailing `/`). `VITE_API_URL` in Vercel must end with `/api`; after changing it, **Redeploy** in Vercel (it is fixed at build time). |
+| Vercel page is blank or 404 on refresh | Root Directory must be `frontend` (it contains `vercel.json`). |
+| Render build fails on the Python version | Render → Environment → `PYTHON_VERSION`: use a version Render lists (for example `3.12.8` or another 3.12.x). |
+| `DisallowedHost` / 400 from the API | `ALLOWED_HOSTS` must include `.onrender.com` (it does by default). |
+| API keeps restarting | Free plan memory (512 MB). Check Render logs; upgrade the instance. |
+| Can't log in to `/admin` | Use the superuser values from step 2; they are created on the first start. |
+| Password-reset email never arrives | Configure the `EMAIL_*` variables above. |
+| First request very slow | The free API was asleep (see Step 6). |
 
-Every `git push` to `main` redeploys both automatically. Never commit a `.env` file.
+## Updating later
+Change code locally → `git add .` → `git commit -m "message"` → `git push`. Render and Vercel redeploy automatically. To apply a zip I send you: `.\update.ps1 "<zip path>"` then the same git commands.
+
+## Never commit secrets
+Keep real keys only in `.env` (ignored by git) and in the Render/Vercel dashboards. `.env.example` must contain empty values.
+
+## Free-tier facts to verify on the provider pages (they change)
+Render free web services sleep when idle; a free Postgres database expires about 30 days after creation (then a grace period, then deletion), so **upgrade the database before real students use it**.

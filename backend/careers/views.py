@@ -29,4 +29,5 @@ class PathwaysView(APIView):
         for st in STREAMS:
             degs = [dict(d, careers=[{"id": ids[c], "name": c} for c in d["careers"] if c in ids]) for d in st["degrees"]]
             out.append(dict(st, degrees=degs))
-        return Response(out)
+        resp = Response(out); resp["Cache-Control"] = "public, max-age=300"
+        return resp

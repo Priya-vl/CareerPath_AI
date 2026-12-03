@@ -10,6 +10,7 @@ from django.core.cache import cache
 class Base(APITestCase):
     def setUp(self):
         cache.clear()   # reset throttle counters between tests
+        from rag import retrieval; retrieval._cache.clear()
     @classmethod
     def setUpTestData(cls):
         call_command("seed_data", verbosity=0)
@@ -126,7 +127,7 @@ class Dataset(Base):
     def test_start_sizes(self):
         self.student()
         sizes = {s: len(self.client.post("/api/assessment/start", {"size": s}, format="json").data) for s in ["quick", "standard", "full"]}
-        self.assertEqual(sizes, {"quick": 22, "standard": 35, "full": 77})
+        self.assertEqual(sizes, {"quick": 15, "standard": 25, "full": 77})
         self.assertEqual(self.client.post("/api/assessment/start", {"size": "huge"}, format="json").status_code, 400)
 
     def test_pathways_public_and_consistent(self):
@@ -139,3 +140,21 @@ class Dataset(Base):
         r = self.client.get("/api/pathways")           # no login needed
         self.assertEqual(r.status_code, 200); self.assertEqual(len(r.data), 5)
         self.assertTrue(all("id" in c for st in r.data for d in st["degrees"] for c in d["careers"]))
+
+    def test_standard_assessment_is_balanced_and_five_pages_of_five(self):
+        self.student()
+        for _ in range(5):   # random sampling: check several draws
+            qs = self.client.post("/api/assessment/start", {"size": "standard"}, format="json").data
+            self.assertEqual(len(qs), 25)
+            interest = [q["dimension"] for q in qs if q["category"] == "interest"]; apt = [q["dimension"] for q in qs if q["category"] == "aptitude"]
+            self.assertEqual((len(interest), len(apt)), (18, 7))
+            self.assertTrue(all(interest.count(d) == 2 for d in set(interest)) and len(set(interest)) == 9)    # every interest area, twice
+            self.assertEqual(len(set(apt)), 4)                                                                  # every aptitude area at least once
+            self.assertEqual(len({q["id"] for q in qs}), 25)                                                    # no duplicates
+    def test_pathways_is_cacheable(self):
+        self.assertIn("max-age=300", self.client.get("/api/pathways")["Cache-Control"])
+    def test_retrieval_index_refreshes_when_documents_change(self):
+        from rag.ingest import add_document
+        self.assertEqual(retrieve("zorbulon quasar"), [])
+        add_document("Test doc", "unit test", "The zorbulon quasar programme needs a quasar licence.")
+        hits = retrieve("zorbulon quasar"); self.assertTrue(hits and "zorbulon" in hits[0]["text"])

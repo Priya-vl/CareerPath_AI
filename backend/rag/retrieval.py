@@ -2,6 +2,8 @@
 Without an embeddings API key it is TF-IDF only."""
 import os, re
 import numpy as np
+from django.db.models import Count, Max, Q, Sum
+from django.db.models.functions import Length
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
 from . import embeddings, vectorstore
@@ -13,18 +15,31 @@ def tokenize(t):
     # crude plural stripping so 'exam' matches 'exams'
     return [w[:-1] if len(w) > 3 and w.endswith("s") else w for w in re.findall(r"[a-z0-9]+", t.lower()) if w not in STOP]
 
+_cache = {}
+
+def _index():
+    """TF-IDF index over all chunks, rebuilt only when the chunks (or their embeddings) change."""
+    a = DocumentChunk.objects.aggregate(n=Count("id"), m=Max("id"), size=Sum(Length("text")), emb=Count("id", filter=~Q(embedding_model="")))
+    key = tuple(a.values())
+    if _cache.get("key") != key:
+        chunks = list(DocumentChunk.objects.select_related("document").order_by("id"))
+        vec = TfidfVectorizer(tokenizer=tokenize, lowercase=False, token_pattern=None)
+        try:
+            matrix = vec.fit_transform([c.text for c in chunks]) if chunks else None
+        except ValueError:
+            matrix = None
+        _cache.clear(); _cache.update(key=key, chunks=chunks, vec=vec, matrix=matrix)
+    return _cache
+
 def retrieve(query, k=3, min_score=0.08):
-    chunks = list(DocumentChunk.objects.select_related("document"))
-    if not chunks or not query.strip():
+    if not query.strip():
         return []
-    vec = TfidfVectorizer(tokenizer=tokenize, lowercase=False, token_pattern=None)
-    try:
-        m = vec.fit_transform([c.text for c in chunks] + [query])
-    except ValueError:
+    idx = _index(); chunks = idx["chunks"]
+    if not chunks or idx["matrix"] is None:
         return []
-    tf = {c.id: float(s) for c, s in zip(chunks, cosine_similarity(m[-1], m[:-1])[0])}
+    tf = {c.id: float(s) for c, s in zip(chunks, cosine_similarity(idx["vec"].transform([query]), idx["matrix"])[0])}
     cos = {}
-    if embeddings.config() and any(c.embedding_model for c in chunks):
+    if embeddings.config() and idx["key"][3]:
         qv = embeddings.embed([query])
         if qv:
             cos = {c.id: s for s, c in vectorstore.search(qv[0], k=len(chunks))}

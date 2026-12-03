@@ -1,11 +1,17 @@
-db.sqlite3
-__pycache__/
-*.pyc
-node_modules/
+# secrets and local config (never commit real keys; put them in .env or the host's dashboard)
+.env
+# Python
 .venv/
 venv/
-.env
+__pycache__/
+*.pyc
+db.sqlite3
+staticfiles/
+# Node
+node_modules/
 frontend/dist/
-backend/staticfiles/
-.vercel/
+# packaging / editors / OS
+*.zip
+*.log
+.vscode/
 .DS_Store

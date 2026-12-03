@@ -1,6 +1,7 @@
 # Render Blueprint: Postgres + Django API. The React site goes on Vercel (see DEPLOY.md).
 databases:
   - name: careerpath-db
+    region: singapore    # closest to India; DB and API must share a region
     plan: free
     databaseName: careerpath
     user: careerpath
@@ -10,6 +11,7 @@ services:
     name: careerpath-api
     runtime: python
     rootDir: backend
+    region: singapore
     plan: free
     healthCheckPath: /api/pathways
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput

@@ -10,7 +10,7 @@ describe("guest experience", () => {
   });
   it("assessment shows a preview first, and only asks to log in on Start", async () => {
     mockApi({ "GET /pathways": [] }); renderAt("/assessment");
-    expect(screen.getByText(/5 pages, about 7 questions each/i)).toBeInTheDocument();
+    expect(screen.getByText(/5 pages of 5 questions each/i)).toBeInTheDocument();
     expect(screen.queryByText(/Welcome/i)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("link", { name: /^start assessment/i }));
     expect(await screen.findByText(/Please sign in to use this part of the app/i)).toBeInTheDocument();

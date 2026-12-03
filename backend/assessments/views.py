@@ -6,7 +6,13 @@ from accounts.models import audit
 from .models import Question, Assessment
 from .scoring import score_answers
 
-SIZES = {"quick": (2, 1), "standard": (3, 2), "full": (999, 999)}   # (interest, aptitude) questions per dimension
+SIZES = {"quick": (9, 6), "standard": (18, 7), "full": (None, None)}   # (interest total, aptitude total); standard = 25 = 5 pages x 5
+
+def _spread(total, groups):
+    """Split `total` questions over the dimensions as evenly as possible; the extras go to randomly chosen dimensions."""
+    dims = list(groups); random.shuffle(dims)
+    base, extra = divmod(total, len(dims))
+    return {d: min(len(groups[d]), base + (1 if i < extra else 0)) for i, d in enumerate(dims)}
 
 class StartView(APIView):
     permission_classes = [IsStudent]
@@ -14,12 +20,15 @@ class StartView(APIView):
         size = request.data.get("size", "standard")
         if size not in SIZES:
             return Response({"detail": "size must be quick, standard or full."}, status=400)
-        groups = {}
+        groups = {"interest": {}, "aptitude": {}}
         for q in Question.objects.all().order_by("id"):
-            groups.setdefault((q.category, q.dimension), []).append(q)
+            groups.setdefault(q.category, {}).setdefault(q.dimension, []).append(q)
         picked = []
-        for (cat, _), qs in groups.items():
-            picked += random.sample(qs, min(SIZES[size][0 if cat == "interest" else 1], len(qs)))
+        for cat, total in zip(("interest", "aptitude"), SIZES[size]):
+            g = groups[cat]
+            quota = {d: len(v) for d, v in g.items()} if total is None else _spread(total, g)
+            for d, n in quota.items():
+                picked += random.sample(g[d], n)
         picked.sort(key=lambda q: (q.category, q.id))
         return Response([{"id": q.id, "category": q.category, "dimension": q.dimension, "text": q.text,
                           "options": q.options} for q in picked])   # correct answers are never sent

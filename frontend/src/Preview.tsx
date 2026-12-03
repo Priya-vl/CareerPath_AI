@@ -30,8 +30,8 @@ export function AssessmentPreview() {
     <Reveal dir="zoom"><Box className="glass" sx={{ p: { xs: 3, md: 5 } }}>
       <Title a="Career" b="assessment" sub="Interest and aptitude questions in 5 short pages. Answer honestly; there is no pass or fail." />
       <Stack spacing={1} sx={{ mb: 3, color: "text.secondary" }}>
-        <span>• 5 pages, about 7 questions each (35 questions, around 10 minutes)</span>
-        <span>• Early pages ask how much you enjoy different activities; the last ones are short aptitude puzzles</span>
+        <span>• 5 pages of 5 questions each (25 questions, about 7 minutes)</span>
+        <span>• Most pages ask how much you enjoy different activities; the last page has short aptitude puzzles</span>
         <span>• Answer every question on a page to move on; you can go back and change answers</span>
         <span>• Results reflect only your answers. This is not a diagnosis or a validated test.</span></Stack>
       <SignIn next="/assessment">Start assessment</SignIn>

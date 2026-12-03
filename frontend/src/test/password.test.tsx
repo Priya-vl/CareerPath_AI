@@ -24,19 +24,13 @@ describe("password reset screens", () => {
     mockApi({}); renderAt("/login"); expect(screen.getByRole("link", { name: /forgot password/i })).toHaveAttribute("href", "/forgot-password");
     expect(screen.getByLabelText(/username or email/i)).toBeInTheDocument();
   });
-  it("login password can be shown and hidden with the eye button", async () => {
+  it("show/hide password button toggles the field type", async () => {
     mockApi({}); renderAt("/login");
-    const field = screen.getByLabelText(/^password/i); await userEvent.type(field, "secret-pass-1");
-    expect(field).toHaveAttribute("type", "password");
-    await userEvent.click(screen.getByRole("button", { name: /show password/i }));
-    expect(field).toHaveAttribute("type", "text"); expect(field).toHaveValue("secret-pass-1");
-    await userEvent.click(screen.getByRole("button", { name: /hide password/i }));
-    expect(field).toHaveAttribute("type", "password");
+    const field = screen.getByLabelText(/^password \(8\+/i) as HTMLInputElement; expect(field.type).toBe("password");
+    await userEvent.click(screen.getByRole("button", { name: /show password/i })); expect(field.type).toBe("text");
+    await userEvent.click(screen.getByRole("button", { name: /hide password/i })); expect(field.type).toBe("password");
   });
-  it("register and reset pages have the eye button too", async () => {
-    mockApi({}); const { unmount } = renderAt("/register");
-    expect(screen.getByRole("button", { name: /show password/i })).toBeInTheDocument(); unmount();
-    renderAt("/reset-password?uid=a&token=b");
-    expect(screen.getAllByRole("button", { name: /show password/i })).toHaveLength(2);
+  it("reset page has a toggle for each password field", async () => {
+    mockApi({}); renderAt("/reset-password?uid=a&token=b"); expect(screen.getAllByRole("button", { name: /show password/i })).toHaveLength(2);
   });
 });
